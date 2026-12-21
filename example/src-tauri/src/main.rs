@@ -35,6 +35,12 @@ struct PhaseSpecificRename {
     value: String,
 }
 
+#[deprecated]
+#[taurpc::ipc_type]
+struct OldUser {
+    name: String,
+}
+
 // #[taurpc::procedures(event_trigger = ApiEventTrigger)]
 #[taurpc::procedures(event_trigger = ApiEventTrigger)]
 trait Api {
@@ -78,6 +84,9 @@ trait Api {
     /// Phase specific renames
     /// Different name for serialize and deserialize
     async fn phase_specific_rename(input: PhaseSpecificRename) -> PhaseSpecificRename;
+
+    #[allow(deprecated)]
+    async fn deprecated_arg(user: OldUser) -> String;
 }
 
 #[derive(Clone)]
@@ -157,6 +166,11 @@ impl Api for ApiImpl {
 
     async fn phase_specific_rename(self, input: PhaseSpecificRename) -> PhaseSpecificRename {
         input
+    }
+
+    #[allow(deprecated)]
+    async fn deprecated_arg(self, user: OldUser) -> String {
+        user.name
     }
 }
 

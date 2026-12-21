@@ -10,7 +10,7 @@ repository = "https://github.com/MatsDK/TauRPC"
 license = "MIT OR Apache-2.0"
 readme = "../README.md"
 categories = []
-rust-version = "1.85"
+rust-version = "1.95"
 
 [features]
 default = []
@@ -26,16 +26,15 @@ members = [
 
 [dependencies]
 heck = "0.5.0"
-itertools = "0.14.0"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.149"
-specta = { version = "=2.0.0-rc.25", features = ["function", "derive"] }
-specta-typescript = "0.0.12"
-specta-serde = "0.0.12"
+specta = { version = "=2.0.0-rc.29", features = ["derive"] }
+specta-typescript = "0.0.16"
+specta-serde = "0.0.16"
 tauri = { version = "2.10.2", features = ["specta"] }
 taurpc-macros = { path = "./taurpc-macros", version = "=0.8.2" }
 tokio = { version = "1", features = ["full"] }
-specta-util = "0.0.12"
+specta-util = "0.0.16"
 
 [dev-dependencies]
 tauri = { version = "2.10.2", features = ["test"] }

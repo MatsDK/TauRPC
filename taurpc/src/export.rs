@@ -239,7 +239,7 @@ impl SpectaFormat {
 }
 
 impl Format for SpectaFormat {
-    fn map_types(&'_ self, types: &Types) -> Result<Cow<'_, Types>, specta::FormatError> {
+    fn map_types<'a>(&'a self, types: &'a Types) -> Result<Cow<'a, Types>, specta::FormatError> {
         let types = if self.specta_phases_enabled {
             specta_serde::PhasesFormat.map_types(types)
         } else {
@@ -249,18 +249,31 @@ impl Format for SpectaFormat {
         Ok(Cow::Owned(self.remapper.remap_types(types.into_owned())))
     }
 
-    fn map_type(
-        &'_ self,
-        types: &Types,
-        dt: &DataType,
-    ) -> Result<Cow<'_, DataType>, specta::FormatError> {
-        let dt = if self.specta_phases_enabled {
+    fn map_type<'a>(
+        &'a self,
+        types: &'a Types,
+        dt: &'a DataType,
+    ) -> Result<Cow<'a, DataType>, specta::FormatError> {
+        let mapped = if self.specta_phases_enabled {
             specta_serde::PhasesFormat.map_type(types, dt)?
         } else {
             specta_serde::Format.map_type(types, dt)?
         };
 
-        Ok(Cow::Owned(self.remapper.remap_dt(dt.into_owned())))
+        // `Types::format` descends into a node only when `map_type` returns it unchanged,
+        // so hand back the input itself when neither serde nor the remapper changed it.
+        let remapped = self.remapper.remap_dt(mapped.into_owned());
+        if remapped == *dt {
+            Ok(Cow::Borrowed(dt))
+        } else {
+            Ok(Cow::Owned(remapped))
+        }
+    }
+
+    // `map_types` already returns every declaration serde-formatted and remapped, so
+    // `Types::format` can skip walking the declarations through `map_type` again.
+    fn map_types_formats_declarations(&self) -> bool {
+        true
     }
 }
 
@@ -300,9 +313,9 @@ fn generate_function_field(
     format: &SpectaFormat,
     error_handling: ErrorHandlingMode,
 ) -> Result<(String, Field), Error> {
-    let specta_fn = &function.function;
+    let procedure = &function.function;
 
-    let args = specta_fn
+    let args = procedure
         .args()
         .iter()
         .map(|(name, typ)| {
@@ -319,7 +332,7 @@ fn generate_function_field(
 
     let return_ty = if function.is_event {
         "void".to_string()
-    } else if let Some(result) = specta_fn.result() {
+    } else if let Some(result) = procedure.result() {
         if let Some((dt_ok, dt_err)) = extract_std_result(result, exporter.types) {
             let ok_str = render_reference_dt_for_phase(dt_ok, Phase::Serialize, exporter, format)?;
             if error_handling == ErrorHandlingMode::Result {
@@ -336,7 +349,7 @@ fn generate_function_field(
         "void".to_string()
     };
 
-    let name = specta_fn.name().split_once("_taurpc_fn__").unwrap().1;
+    let name = procedure.name();
 
     let field_type = if function.is_event {
         format!("{{ on: (listener: ({args}) => void) => Promise<UnlistenFn> }}")
@@ -344,8 +357,8 @@ fn generate_function_field(
         format!("({args}) => Promise<{return_ty}>")
     };
 
-    let mut field = Field::new(DataType::Reference(define(field_type).into()));
-    field.docs = specta_fn.docs.clone();
+    let mut field = Field::new(DataType::Reference(define(field_type)));
+    field.docs = procedure.docs().to_owned().into();
     Ok((name.to_string(), field))
 }
 
@@ -392,8 +405,8 @@ fn render_reference_dt(dt: &DataType, exporter: &FrameworkExporter) -> Result<St
     {
         let generic = if let NamedReferenceType::Reference { generics, .. } = &r.inner {
             if let Some((_, dt)) = generics.first() {
-                match &dt {
-                    DataType::Reference(r) => exporter.reference(r)?,
+                match dt {
+                    DataType::Reference(_) => exporter.reference(dt)?,
                     dt => exporter.inline(dt)?,
                 }
             } else {
@@ -407,7 +420,7 @@ fn render_reference_dt(dt: &DataType, exporter: &FrameworkExporter) -> Result<St
     }
 
     match dt {
-        DataType::Reference(r) => exporter.reference(r),
+        DataType::Reference(_) => exporter.reference(dt),
         dt => exporter.inline(dt),
     }
 }
@@ -438,12 +451,7 @@ fn generate_result_map(
         let mut result_fns = BTreeMap::new();
 
         for function in path_functions {
-            let function_name = function
-                .function
-                .name()
-                .split_once("_taurpc_fn__")
-                .unwrap()
-                .1;
+            let function_name = function.function.name();
             let result_type = if let Some(result) = function.function.result() {
                 extract_std_result(result, exporter.types).is_some()
             } else {

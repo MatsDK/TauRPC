@@ -42,6 +42,9 @@ pub fn ipc_type(_attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 /// Generates the necessary structs and enums for handling calls and generating TS-types.
+///
+/// Doc comments on the methods are included in the generated TypeScript, limited to literal
+/// `#[doc = "..."]` attributes. Conditional compilation (`#[cfg]`) on procedures is not supported.
 #[proc_macro_attribute]
 pub fn procedures(attrs: TokenStream, item: TokenStream) -> TokenStream {
     let procedures_attrs = parse_macro_input!(attrs as ProceduresAttrs);
@@ -143,7 +146,9 @@ fn transform_method(method: &mut ImplItemFn) -> ImplItemType {
     }};
 
     // generate and return type declaration for return type.
+    // The return type may be deprecated; naming it here isn't the user's call site.
     let t = parse_quote! {
+        #[allow(deprecated)]
         type #fut_ident = ::core::pin::Pin<Box<dyn ::core::future::Future<Output = #ret> + ::core::marker::Send>>;
     };
 
