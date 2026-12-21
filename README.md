@@ -15,7 +15,7 @@ First, add the following crates to your `Cargo.toml`:
 # src-tauri/Cargo.toml
 
 [dependencies]
-taurpc = "0.8.2"
+taurpc = "0.9.0"
 
 specta = { version = "=2.0.0-rc.29", features = ["derive"] }
 # specta-typescript = "0.0.16"
