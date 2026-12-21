@@ -18,9 +18,10 @@ First, add the following crates to your `Cargo.toml`:
 taurpc = "0.9.0"
 
 specta = { version = "=2.0.0-rc.29", features = ["derive"] }
-# specta-typescript = "0.0.16"
 tokio = { version = "1", features = ["full"] }
 ```
+
+`specta-typescript` is optional, see [Typescript export configuration](https://github.com/MatsDK/TauRPC/#typescript-export-configuration) for when you need it.
 
 Then, declare and implement your IPC methods and resolvers. If you want to use your API for Tauri's events, you don't have to implement the resolvers, go to [Calling the frontend](https://github.com/MatsDK/TauRPC/#calling-the-frontend)
 
@@ -310,18 +311,24 @@ const unlisten = await taurpc.events.event.on(() => {
 
 # Typescript export configuration
 
-You can specify a custom `specta_typescript` configuration on `taurpc::Exporter`. These options will overwrite `Specta`'s defaults. Make sure to install the latest version of `specta_typescript`.
-All available options can be found in [specta_typescript's docs](https://docs.rs/specta-typescript/latest/specta_typescript/struct.Typescript.html).
+You can specify a custom `specta_typescript` configuration on `taurpc::Exporter`. These options will overwrite `Specta`'s defaults.
+All available options can be found in [specta_typescript's docs](https://docs.rs/specta-typescript/0.0.16/specta_typescript/struct.Typescript.html).
 
 ```rust
 #[cfg(debug_assertions)]
 taurpc::Exporter::new()
     .ts_config(
-        specta_typescript::Typescript::default()
+        taurpc::Typescript::default()
             .header("// My custom header")
     )
     .export(&router, "../src/bindings.ts")
     .unwrap();
+```
+
+`taurpc::Typescript` is re-exported from `specta_typescript`, so you don't need to install it for this. If an option takes another type from `specta_typescript`, add it to your `Cargo.toml` with the exact version TauRPC uses, otherwise the types won't match:
+
+```toml
+specta-typescript = "0.0.16"
 ```
 
 TauRPC currently exports Rust bigint-like integers (`i64`, `u64`, `i128`, `u128`, `isize`, `usize`) as TypeScript `number` values. This keeps the generated bindings simple, but values outside JavaScript's safe integer range can lose precision.
